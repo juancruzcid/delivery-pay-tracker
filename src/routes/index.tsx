@@ -1,3 +1,4 @@
+import { listarPublico } from "@/lib/publico.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, Calendar, FileText, Trash2, Download, X, Check, Pencil, Gauge, Users, Package } from "lucide-react";
@@ -84,6 +85,12 @@ function Index() {
 
   const load = async () => {
     setLoading(true);
+    const { data: ses } = await supabase.auth.getSession();
+    if (!ses.session) {
+      try { setPayments((await listarPublico()) as Payment[]); } catch (e) { console.error(e); setPayments([]); }
+      setLoading(false);
+      return;
+    }
     const { data, error } = await supabase
       .from("payments")
       .select("*")
@@ -96,7 +103,7 @@ function Index() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [canEdit]);
 
   const filtered = useMemo(() => {
     return payments.filter((p) => {
