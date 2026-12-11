@@ -844,6 +844,7 @@ function MonthlyReport({
   onClose: () => void;
 }) {
   const [mes, setMes] = useState(defaultMonth);
+  const [downloading, setDownloading] = useState(false);
   const rows = useMemo(
     () =>
       payments
@@ -855,6 +856,52 @@ function MonthlyReport({
   const totalPedidos = rows.reduce((a, p) => a + (Number(p.subtotal) || 0), 0);
   const totalEnvios = rows.reduce((a, p) => a + (Number(p.envio) || 0), 0);
   const comision = Math.round(totalPedidos * ENVIO_PCT * 100) / 100;
+  const comisionEnvios = Math.round((comision + totalEnvios) * 100) / 100;
+  const mesLabel = (() => {
+    const texto = new Intl.DateTimeFormat("es-AR", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${mes}-01T00:00:00Z`));
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  })();
+
+  const descargarPDF = async () => {
+    setDownloading(true);
+    try {
+      const { jsPDF } = await import("jspdf");
+      const autoTable = (await import("jspdf-autotable")).default;
+      const doc = new jsPDF();
+      doc.setFontSize(16);
+      doc.text(mesLabel, 14, 16);
+      autoTable(doc, {
+        startY: 23,
+        head: [["Fecha", "Cliente", "Pedido", "Envío"]],
+        body: rows.map((p) => [
+          fmtDate(p.fecha),
+          p.cliente,
+          `$ ${fmtMoney(Number(p.subtotal))}`,
+          `$ ${fmtMoney(Number(p.envio))}`,
+        ]),
+        foot: [
+          ["", "TOTALES", `$ ${fmtMoney(totalPedidos)}`, `$ ${fmtMoney(totalEnvios)}`],
+          ["", `Comisión (${Math.round(ENVIO_PCT * 100)}% de pedidos)`, `$ ${fmtMoney(comision)}`, ""],
+          ["", "Total comisión + envíos", `$ ${fmtMoney(comisionEnvios)}`, ""],
+        ],
+        styles: { fontSize: 9, cellPadding: 2.5 },
+        headStyles: { fillColor: [30, 41, 59] },
+        footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: "bold" },
+        columnStyles: { 2: { halign: "right" }, 3: { halign: "right" } },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+      });
+      doc.save(`informe-${mes}.pdf`);
+    } catch (error) {
+      console.error(error);
+      window.alert("No se pudo generar el PDF. Intentá nuevamente.");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/40 p-4 backdrop-blur-sm print:static print:bg-transparent print:p-0 printable-area">
@@ -872,10 +919,13 @@ function MonthlyReport({
               ))}
             </select>
             <button
-              onClick={() => window.print()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+              type="button"
+              onClick={descargarPDF}
+              disabled={downloading}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
             >
-              Imprimir / PDF
+              <Download className="h-4 w-4" />
+              {downloading ? "Generando..." : "Descargar PDF"}
             </button>
             <button type="button" onClick={onClose} className="rounded-md p-1 hover:bg-accent">
               <X className="h-5 w-5" />
@@ -884,7 +934,7 @@ function MonthlyReport({
         </div>
 
         <div className="mt-4">
-          <h3 className="text-base font-semibold text-foreground">Informe mensual — {mes}</h3>
+          <h3 className="text-base font-semibold text-foreground">{mesLabel}</h3>
           <table className="mt-3 w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
