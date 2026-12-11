@@ -33,6 +33,7 @@ export type Database = {
           transferencia_pdf_path: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cliente: string
           created_at?: string
@@ -80,6 +81,7 @@ export type Database = {
           payment_id: string
           producto: string
         }
+        ComputedFields: never
         Insert: {
           cantidad?: number
           categoria?: string
@@ -112,6 +114,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
