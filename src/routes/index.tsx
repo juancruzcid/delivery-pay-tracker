@@ -876,6 +876,8 @@ function MonthlyReport({
       doc.text(mesLabel, 14, 16);
       autoTable(doc, {
         startY: 23,
+        showHead: "firstPage",
+        showFoot: "lastPage",
         head: [["Fecha", "Cliente", "Pedido", "Envío"]],
         body: rows.map((p) => [
           fmtDate(p.fecha),
